@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PROCESSREVIEW · Engineering Document Compliance Auditor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@300;400;500;700&family=Manrope:wght@200;300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
+<style>
+  :root{
+    --ink:#0a0d10;
+    --steel:#161b20;
+    --slate:#1f262d;
+    --pipe:#2b343d;
+    --bone:#e8e3d6;
+    --bone-soft:#cfc8b5;
+    --rust:#c8531c;
+    --rust-deep:#8a3712;
+    --flare:#ffb01f;
+    --flare-soft:#f0a526;
+    --safety:#39d27f;
+    --warn:#ff5b3a;
+    --grid: rgba(232,227,214,0.05);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--ink);color:var(--bone);font-family:'Manrope',sans-serif;min-height:100vh;overflow-x:hidden}
+
+  /* Background atmosphere */
+  body::before{
+    content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(ellipse 800px 600px at 85% 10%, rgba(200,83,28,0.12), transparent 60%),
+      radial-gradient(ellipse 600px 800px at 10% 90%, rgba(255,176,31,0.06), transparent 60%),
+      linear-gradient(180deg, #0a0d10 0%, #11161a 100%);
+  }
+  body::after{
+    content:'';position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0.4;
+    background-image:
+      linear-gradient(var(--grid) 1px,transparent 1px),
+      linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+    background-size:40px 40px;
+    mask-image:radial-gradient(ellipse at center,black 30%,transparent 80%);
+  }
+  /* Grain */
+  .grain{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0.04;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml;utf8,<svg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='1'/></svg>");
+  }
+
+  /* HEADER */
+  header{
+    position:relative;z-index:10;
+    border-bottom:1px solid rgba(232,227,214,0.08);
+    padding:18px 36px;
+    display:flex;align-items:center;justify-content:space-between;
+    background:rgba(10,13,16,0.7);
+    backdrop-filter:blur(20px);
+  }
+  .brand{display:flex;align-items:center;gap:14px}
+  .logo-mark{
+    width:44px;height:44px;border:1.5px solid var(--rust);
+    display:grid;place-items:center;position:relative;
+    background:linear-gradient(135deg,var(--ink),var(--slate));
+  }
+  .logo-mark::before{
+    content:'';position:absolute;inset:5px;border:1px solid var(--flare);
+    background:radial-gradient(circle,var(--rust) 30%,transparent 70%);
+  }
+  .logo-mark svg{position:relative;z-index:2;width:18px;height:18px;stroke:var(--bone);fill:none;stroke-width:2}
+  .brand-text h1{
+    font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:2px;line-height:1;
+    background:linear-gradient(180deg,var(--bone),var(--bone-soft));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .brand-text p{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:3px;color:var(--rust);text-transform:uppercase;margin-top:2px}
+
+  .header-meta{display:flex;align-items:center;gap:24px;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--bone-soft)}
+  .status-pill{display:flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid rgba(57,210,127,0.3);background:rgba(57,210,127,0.05)}
+  .status-pill::before{content:'';width:6px;height:6px;background:var(--safety);border-radius:50%;box-shadow:0 0 8px var(--safety);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+
+  /* MAIN LAYOUT */
+  main{position:relative;z-index:5;padding:32px 36px 60px;max-width:1800px;margin:0 auto}
+
+  /* HERO */
+  .hero{
+    display:grid;grid-template-columns:1.4fr 1fr;gap:32px;margin-bottom:36px;
+    padding:36px;border:1px solid rgba(232,227,214,0.08);
+    background:linear-gradient(135deg,rgba(31,38,45,0.6),rgba(22,27,32,0.3));
+    position:relative;overflow:hidden;
+  }
+  .hero::before{
+    content:'';position:absolute;top:-50%;right:-20%;width:600px;height:600px;
+    background:radial-gradient(circle,rgba(200,83,28,0.15),transparent 60%);pointer-events:none;
+  }
+  .hero-corner{position:absolute;width:30px;height:30px;border:1px solid var(--rust)}
+  .hero-corner.tl{top:10px;left:10px;border-right:none;border-bottom:none}
+  .hero-corner.tr{top:10px;right:10px;border-left:none;border-bottom:none}
+  .hero-corner.bl{bottom:10px;left:10px;border-right:none;border-top:none}
+  .hero-corner.br{bottom:10px;right:10px;border-left:none;border-top:none}
+
+  .hero-tag{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:3px;color:var(--flare);text-transform:uppercase;margin-bottom:18px;display:flex;align-items:center;gap:12px}
+  .hero-tag::before{content:'';display:block;width:30px;height:1px;background:var(--flare)}
+  .hero h2{
+    font-family:'Bebas Neue',sans-serif;font-size:clamp(38px,5vw,68px);line-height:0.95;letter-spacing:1px;
+    margin-bottom:20px;
+  }
+  .hero h2 .accent{color:var(--rust);font-style:italic}
+  .hero h2 .underline{position:relative;display:inline-block}
+  .hero h2 .underline::after{content:'';position:absolute;bottom:6px;left:0;width:100%;height:3px;background:var(--flare)}
+  .hero p{font-size:15px;line-height:1.7;color:var(--bone-soft);max-width:600px;margin-bottom:24px}
+
+  .hero-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:30px;padding-top:24px;border-top:1px solid rgba(232,227,214,0.08)}
+  .stat-block{position:relative}
+  .stat-num{font-family:'Bebas Neue',sans-serif;font-size:36px;color:var(--bone);line-height:1}
+  .stat-label{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--rust);text-transform:uppercase;margin-top:6px}
+
+  .hero-visual{position:relative;display:grid;place-items:center;min-height:300px}
+  .gauge-svg{width:100%;max-width:340px;height:auto;filter:drop-shadow(0 0 30px rgba(200,83,28,0.4))}
+
+  /* WORKFLOW STEPS */
+  .workflow{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-bottom:36px;border:1px solid rgba(232,227,214,0.08)}
+  .step{padding:18px 20px;position:relative;background:rgba(22,27,32,0.4);border-right:1px solid rgba(232,227,214,0.08)}
+  .step:last-child{border-right:none}
+  .step.active{background:rgba(200,83,28,0.08);border-top:2px solid var(--rust)}
+  .step-num{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--flare);letter-spacing:2px}
+  .step-title{font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:1.5px;margin-top:4px}
+  .step-desc{font-size:11px;color:var(--bone-soft);margin-top:4px;font-family:'JetBrains Mono',monospace;letter-spacing:0.5px}
+
+  /* PANELS */
+  .panel{
+    border:1px solid rgba(232,227,214,0.08);
+    background:linear-gradient(180deg,rgba(31,38,45,0.5),rgba(22,27,32,0.3));
+    margin-bottom:24px;position:relative;
+  }
+  .panel-head{
+    padding:18px 24px;border-bottom:1px solid rgba(232,227,214,0.08);
+    display:flex;align-items:center;justify-content:space-between;
+    background:rgba(10,13,16,0.4);
+  }
+  .panel-head-left{display:flex;align-items:center;gap:14px}
+  .panel-id{
+    font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:2px;
+    color:var(--ink);background:var(--flare);padding:4px 10px;
+  }
+  .panel-title{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:2px}
+  .panel-body{padding:24px}
+
+  /* GRID 2COL */
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+
+  /* FORM ELEMENTS */
+  .field{margin-bottom:18px}
+  .field-label{
+    display:block;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:2px;
+    color:var(--flare);text-transform:uppercase;margin-bottom:8px;
+  }
+  .field-label .req{color:var(--rust)}
+  input[type=text],input[type=number],select,textarea{
+    width:100%;background:rgba(10,13,16,0.6);border:1px solid rgba(232,227,214,0.12);
+    color:var(--bone);font-family:'JetBrains Mono',monospace;font-size:13px;
+    padding:12px 14px;outline:none;transition:all 0.2s;
+  }
+  input:focus,select:focus,textarea:focus{border-color:var(--rust);background:rgba(10,13,16,0.9)}
+  textarea{resize:vertical;min-height:90px;font-family:'JetBrains Mono',monospace;line-height:1.6}
+
+  /* UPLOAD ZONE */
+  .upload-zone{
+    border:2px dashed rgba(232,227,214,0.18);background:rgba(10,13,16,0.4);
+    padding:32px;text-align:center;cursor:pointer;transition:all 0.2s;position:relative;
+  }
+  .upload-zone:hover{border-color:var(--rust);background:rgba(200,83,28,0.04)}
+  .upload-zone.dragging{border-color:var(--flare);background:rgba(255,176,31,0.08)}
+  .upload-icon{
+    width:50px;height:50px;margin:0 auto 12px;border:1.5px solid var(--rust);
+    display:grid;place-items:center;
+  }
+  .upload-icon svg{width:22px;height:22px;stroke:var(--rust);fill:none;stroke-width:2}
+  .upload-text{font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:2px;color:var(--bone)}
+  .upload-hint{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:1.5px;color:var(--bone-soft);margin-top:6px}
+
+  /* FILE LIST */
+  .file-list{margin-top:14px;display:flex;flex-direction:column;gap:6px}
+  .file-item{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:10px 14px;background:rgba(22,27,32,0.6);border-left:2px solid var(--flare);
+    font-family:'JetBrains Mono',monospace;font-size:12px;
+  }
+  .file-item-info{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+  .file-item-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .file-item-size{font-size:10px;color:var(--bone-soft)}
+  .file-item-status{font-size:9px;letter-spacing:2px;padding:3px 8px;color:var(--ink)}
+  .file-item-status.loaded{background:var(--safety)}
+  .file-item-status.loading{background:var(--flare)}
+  .file-item-status.error{background:var(--warn)}
+  .file-item-remove{background:transparent;border:none;color:var(--bone-soft);cursor:pointer;font-size:14px;padding:0 4px}
+  .file-item-remove:hover{color:var(--warn)}
+
+  /* BUTTONS */
+  .btn{
+    display:inline-flex;align-items:center;gap:10px;
+    padding:12px 22px;font-family:'Bebas Neue',sans-serif;font-size:15px;letter-spacing:2.5px;
+    cursor:pointer;border:none;transition:all 0.2s;text-transform:uppercase;
+    background:var(--rust);color:var(--bone);position:relative;
+  }
+  .btn:hover{background:var(--rust-deep);transform:translateY(-1px)}
+  .btn:disabled{opacity:0.4;cursor:not-allowed;transform:none}
+  .btn.ghost{background:transparent;border:1px solid rgba(232,227,214,0.2);color:var(--bone)}
+  .btn.ghost:hover{border-color:var(--rust);color:var(--rust);background:transparent}
+  .btn.flare{background:var(--flare);color:var(--ink)}
+  .btn.flare:hover{background:var(--flare-soft)}
+  .btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2.5}
+
+  .actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
+
+  /* TEMPLATE TAGS */
+  .templates{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+  .tpl-chip{
+    font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:1px;
+    padding:6px 10px;border:1px solid rgba(232,227,214,0.15);background:rgba(22,27,32,0.5);
+    cursor:pointer;transition:all 0.15s;color:var(--bone-soft);
+  }
+  .tpl-chip:hover{border-color:var(--flare);color:var(--flare)}
+
+  /* REVIEW OUTPUT */
+  .review-empty{
+    padding:60px 30px;text-align:center;color:var(--bone-soft);
+    font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:1.5px;
+  }
+  .review-empty-icon{
+    width:80px;height:80px;margin:0 auto 18px;border:1px dashed rgba(232,227,214,0.2);
+    display:grid;place-items:center;
+  }
+  .review-empty-icon svg{width:34px;height:34px;stroke:var(--bone-soft);fill:none;stroke-width:1.5}
+
+  .review-progress{padding:30px;display:flex;flex-direction:column;align-items:center;gap:14px}
+  .spinner{
+    width:48px;height:48px;border:2px solid rgba(232,227,214,0.1);
+    border-top-color:var(--rust);border-right-color:var(--flare);
+    border-radius:50%;animation:spin 1s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .progress-text{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:2px;color:var(--bone-soft);text-transform:uppercase}
+
+  /* RESULTS */
+  .verdict{
+    padding:24px;margin-bottom:18px;
+    background:linear-gradient(135deg,rgba(22,27,32,0.8),rgba(31,38,45,0.4));
+    border-left:4px solid var(--rust);position:relative;
+  }
+  .verdict-meta{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:2px;color:var(--bone-soft);text-transform:uppercase}
+  .verdict-score{display:flex;align-items:center;gap:18px}
+  .verdict-num{font-family:'Bebas Neue',sans-serif;font-size:54px;line-height:1;color:var(--flare)}
+  .verdict-num.high{color:var(--safety)}
+  .verdict-num.low{color:var(--warn)}
+  .verdict-text{flex:1}
+  .verdict-status{font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:2px;margin-bottom:6px}
+  .verdict-summary{font-size:13px;color:var(--bone-soft);line-height:1.6}
+
+  /* FINDINGS */
+  .findings{display:flex;flex-direction:column;gap:12px}
+  .finding{
+    background:rgba(22,27,32,0.6);border-left:3px solid var(--bone-soft);
+    padding:16px 20px;
+  }
+  .finding.critical{border-left-color:var(--warn)}
+  .finding.major{border-left-color:var(--rust)}
+  .finding.minor{border-left-color:var(--flare)}
+  .finding.compliant{border-left-color:var(--safety)}
+  .finding-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:8px;flex-wrap:wrap}
+  .finding-title{font-family:'Manrope',sans-serif;font-weight:700;font-size:14px;color:var(--bone)}
+  .finding-tag{
+    font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:2px;
+    padding:3px 8px;color:var(--ink);text-transform:uppercase;flex-shrink:0;
+  }
+  .finding-tag.critical{background:var(--warn)}
+  .finding-tag.major{background:var(--rust);color:var(--bone)}
+  .finding-tag.minor{background:var(--flare)}
+  .finding-tag.compliant{background:var(--safety);color:var(--ink)}
+  .finding-body{font-size:13px;color:var(--bone-soft);line-height:1.6;white-space:pre-wrap}
+  .finding-ref{
+    margin-top:8px;font-family:'JetBrains Mono',monospace;font-size:10px;
+    color:var(--flare);letter-spacing:1px;
+  }
+
+  /* TAB FILTERS */
+  .filter-row{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap}
+  .filter-chip{
+    font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:2px;
+    padding:7px 12px;background:rgba(22,27,32,0.6);border:1px solid rgba(232,227,214,0.1);
+    cursor:pointer;color:var(--bone-soft);text-transform:uppercase;transition:all 0.15s;
+  }
+  .filter-chip.on{background:var(--rust);color:var(--bone);border-color:var(--rust)}
+  .filter-chip:hover{border-color:var(--flare)}
+  .filter-chip .count{margin-left:6px;opacity:0.7}
+
+  /* ALERT */
+  .alert{
+    padding:14px 18px;border-left:3px solid var(--flare);background:rgba(255,176,31,0.08);
+    font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:1px;color:var(--bone);line-height:1.7;margin-bottom:18px;
+  }
+  .alert.warn{border-color:var(--warn);background:rgba(255,91,58,0.08)}
+  .alert.info{border-color:var(--flare);background:rgba(255,176,31,0.06)}
+
+  /* API KEY MODAL */
+  .modal-bg{
+    position:fixed;inset:0;background:rgba(10,13,16,0.92);z-index:100;
+    display:none;align-items:center;justify-content:center;backdrop-filter:blur(8px);
+  }
+  .modal-bg.open{display:flex}
+  .modal{
+    background:var(--steel);border:1px solid var(--rust);max-width:520px;width:90%;padding:32px;
+    position:relative;
+  }
+  .modal h3{font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:2px;margin-bottom:8px;color:var(--bone)}
+  .modal p{font-size:13px;color:var(--bone-soft);line-height:1.6;margin-bottom:18px}
+  .modal-corner{position:absolute;width:20px;height:20px;border:1px solid var(--flare)}
+  .modal-corner.tl{top:0;left:0;border-right:none;border-bottom:none;transform:translate(-1px,-1px)}
+  .modal-corner.br{bottom:0;right:0;border-left:none;border-top:none;transform:translate(1px,1px)}
+
+  /* FOOTER */
+  footer{
+    position:relative;z-index:5;border-top:1px solid rgba(232,227,214,0.08);
+    padding:20px 36px;margin-top:40px;
+    display:flex;justify-content:space-between;align-items:center;
+    font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:2px;color:var(--bone-soft);text-transform:uppercase;
+  }
+  footer .codes{display:flex;gap:18px}
+
+  /* RESPONSIVE */
+  @media (max-width:1024px){
+    .hero{grid-template-columns:1fr}
+    .hero-visual{order:-1;min-height:200px}
+    .two-col{grid-template-columns:1fr}
+    .workflow{grid-template-columns:repeat(2,1fr)}
+    .workflow .step{border-bottom:1px solid rgba(232,227,214,0.08)}
+    .workflow .step:nth-child(2){border-right:none}
+  }
+  @media (max-width:640px){
+    header{padding:14px 18px;flex-wrap:wrap;gap:12px}
+    .header-meta{font-size:9px;gap:10px}
+    main{padding:20px 18px 40px}
+    .hero{padding:24px 18px}
+    .hero-stats{grid-template-columns:1fr;gap:12px}
+    .workflow{grid-template-columns:1fr}
+    .workflow .step{border-right:none;border-bottom:1px solid rgba(232,227,214,0.08)}
+    .panel-body{padding:18px}
+    footer{flex-direction:column;gap:10px;text-align:center}
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar{width:8px;height:8px}
+  ::-webkit-scrollbar-track{background:var(--ink)}
+  ::-webkit-scrollbar-thumb{background:var(--pipe)}
+  ::-webkit-scrollbar-thumb:hover{background:var(--rust)}
+
+  /* Reveal animation */
+  .reveal{opacity:0;transform:translateY(20px);animation:reveal 0.6s forwards}
+  @keyframes reveal{to{opacity:1;transform:translateY(0)}}
+  .reveal.d1{animation-delay:0.1s} .reveal.d2{animation-delay:0.2s}
+  .reveal.d3{animation-delay:0.3s} .reveal.d4{animation-delay:0.4s}
+</style>
+</head>
+<body>
+<div class="grain"></div>
+
+<header>
+  <div class="brand">
+    <div class="logo-mark">
+      <svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+    </div>
+    <div class="brand-text">
+      <h1>PROCESSREVIEW</h1>
+      <p>Engineering · Compliance · Audit</p>
+    </div>
+  </div>
+  <div class="header-meta">
+    <span>REV 1.0</span>
+    <span id="dateLabel"></span>
+    <div class="status-pill">SYSTEM ONLINE</div>
+  </div>
+</header>
+
+<main>
+  <!-- HERO -->
+  <section class="hero reveal">
+    <div class="hero-corner tl"></div><div class="hero-corner tr"></div>
+    <div class="hero-corner bl"></div><div class="hero-corner br"></div>
+    <div>
+      <div class="hero-tag">DOC-RVW · PROCESS ENGINEERING SUITE</div>
+      <h2>AUDIT YOUR <span class="accent">PROCESS</span><br/>DELIVERABLES <span class="underline">AGAINST</span><br/>PROJECT DESIGN BASIS.</h2>
+      <p>Define your project design basis & criteria, then upload PFDs, P&amp;IDs, datasheets, philosophies, hydraulic reports and HAZOP outputs. The auditor cross-checks every clause against your basis and applicable codes — NFPA, API, ASME B31.3 / Section VIII, GPSA, ISA, IEC — and returns structured findings ranked by criticality.</p>
+      <div class="hero-stats">
+        <div class="stat-block">
+          <div class="stat-num" id="statBasis">0</div>
+          <div class="stat-label">Basis Criteria Loaded</div>
+        </div>
+        <div class="stat-block">
+          <div class="stat-num" id="statDocs">0</div>
+          <div class="stat-label">Documents Queued</div>
+        </div>
+        <div class="stat-block">
+          <div class="stat-num" id="statReviews">0</div>
+          <div class="stat-label">Reviews Completed</div>
+        </div>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <!-- Pressure gauge SVG -->
+      <svg class="gauge-svg" viewBox="0 0 300 300">
+        <defs>
+          <radialGradient id="gFace" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#1f262d"/>
+            <stop offset="100%" stop-color="#0a0d10"/>
+          </radialGradient>
+          <linearGradient id="gBezel" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#c8531c"/>
+            <stop offset="100%" stop-color="#8a3712"/>
+          </linearGradient>
+        </defs>
+        <circle cx="150" cy="150" r="140" fill="url(#gBezel)"/>
+        <circle cx="150" cy="150" r="128" fill="#161b20"/>
+        <circle cx="150" cy="150" r="120" fill="url(#gFace)" stroke="#2b343d" stroke-width="2"/>
+
+        <!-- Tick marks -->
+        <g stroke="#e8e3d6" stroke-width="2">
+          <line x1="150" y1="40" x2="150" y2="55"/>
+          <line x1="59" y1="93" x2="71" y2="100" transform="rotate(-30 150 150)"/>
+          <line x1="59" y1="93" x2="71" y2="100" transform="rotate(-60 150 150)"/>
+          <line x1="59" y1="93" x2="71" y2="100" transform="rotate(-90 150 150)"/>
+          <line x1="59" y1="93" x2="71" y2="100" transform="rotate(-120 150 150)"/>
+          <line x1="59" y1="93" x2="71" y2="100" transform="rotate(-150 150 150)"/>
+          <line x1="59" y1="93" x2="71" y2="100" transform="rotate(150 150 150)"/>
+          <line x1="59" y1="93" x2="71" y2="100" transform="rotate(120 150 150)"/>
+          <line x1="59" y1="93" x2="71" y2="100" transform="rotate(90 150 150)"/>
+          <line x1="59" y1="93" x2="71" y2="100" transform="rotate(60 150 150)"/>
+          <line x1="59" y1="93" x2="71" y2="100" transform="rotate(30 150 150)"/>
+        </g>
+
+        <!-- Danger arc (rust) -->
+        <path d="M 240 90 A 110 110 0 0 1 245 200" stroke="#c8531c" stroke-width="6" fill="none" opacity="0.8"/>
+        <!-- Warning arc (flare) -->
+        <path d="M 95 60 A 110 110 0 0 1 240 90" stroke="#ffb01f" stroke-width="6" fill="none" opacity="0.7"/>
+        <!-- Safe arc (green) -->
+        <path d="M 55 200 A 110 110 0 0 1 95 60" stroke="#39d27f" stroke-width="6" fill="none" opacity="0.6"/>
+
+        <!-- Labels -->
+        <text x="150" y="100" font-family="Bebas Neue" font-size="14" fill="#cfc8b5" text-anchor="middle" letter-spacing="2">PSI</text>
+        <text x="150" y="200" font-family="JetBrains Mono" font-size="9" fill="#c8531c" text-anchor="middle" letter-spacing="2">COMPLIANCE</text>
+
+        <!-- Needle -->
+        <g transform="rotate(-25 150 150)" style="transform-origin:150px 150px;animation:needle 4s ease-in-out infinite alternate">
+          <line x1="150" y1="150" x2="150" y2="55" stroke="#ffb01f" stroke-width="3"/>
+          <polygon points="150,55 145,75 155,75" fill="#ffb01f"/>
+        </g>
+        <circle cx="150" cy="150" r="14" fill="#161b20" stroke="#c8531c" stroke-width="2"/>
+        <circle cx="150" cy="150" r="5" fill="#ffb01f"/>
+
+        <!-- Outer bolts -->
+        <g fill="#2b343d">
+          <circle cx="150" cy="20" r="4"/>
+          <circle cx="280" cy="150" r="4"/>
+          <circle cx="150" cy="280" r="4"/>
+          <circle cx="20" cy="150" r="4"/>
+        </g>
+      </svg>
+      <style>@keyframes needle{0%{transform:rotate(-110deg)}50%{transform:rotate(40deg)}100%{transform:rotate(-25deg)}}</style>
+    </div>
+  </section>
+
+  <!-- WORKFLOW -->
+  <section class="workflow reveal d1">
+    <div class="step active">
+      <div class="step-num">/ 01</div>
+      <div class="step-title">CONFIGURE</div>
+      <div class="step-desc">API key & project info</div>
+    </div>
+    <div class="step active">
+      <div class="step-num">/ 02</div>
+      <div class="step-title">LOAD BASIS</div>
+      <div class="step-desc">Design criteria & codes</div>
+    </div>
+    <div class="step active">
+      <div class="step-num">/ 03</div>
+      <div class="step-title">UPLOAD DOCS</div>
+      <div class="step-desc">Process deliverables</div>
+    </div>
+    <div class="step active">
+      <div class="step-num">/ 04</div>
+      <div class="step-title">AUDIT</div>
+      <div class="step-desc">AI-driven compliance check</div>
+    </div>
+  </section>
+
+  <!-- TWO COLUMN -->
+  <div class="two-col">
+    <!-- LEFT: Project Basis -->
+    <div>
+      <div class="panel reveal d2">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <div class="panel-id">01</div>
+            <div class="panel-title">PROJECT DESIGN BASIS</div>
+          </div>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--bone-soft);letter-spacing:1.5px">REQUIRED</span>
+        </div>
+        <div class="panel-body">
+
+          <div class="field">
+            <label class="field-label">Project Name <span class="req">*</span></label>
+            <input type="text" id="projName" placeholder="e.g. Tangguh LNG Train-3 Expansion"/>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+            <div class="field">
+              <label class="field-label">Facility Type</label>
+              <select id="facilityType">
+                <option>Onshore Gas Processing Plant</option>
+                <option>Offshore Platform (FPSO/Wellhead)</option>
+                <option>LNG Facility</option>
+                <option>Refinery / Petrochemical</option>
+                <option>Crude Oil Production / Stabilization</option>
+                <option>Pipeline & Compressor Station</option>
+                <option>Storage Terminal</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label">Project Phase</label>
+              <select id="projPhase">
+                <option>Conceptual / Pre-FEED</option>
+                <option>FEED</option>
+                <option>Detail Engineering (EPC)</option>
+                <option>Brownfield Modification</option>
+                <option>Decommissioning Study</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label">Project Design Basis & Criteria <span class="req">*</span></label>
+            <div class="templates">
+              <span class="tpl-chip" data-tpl="lng">+ LNG Plant Template</span>
+              <span class="tpl-chip" data-tpl="offshore">+ Offshore Platform Template</span>
+              <span class="tpl-chip" data-tpl="refinery">+ Refinery Template</span>
+              <span class="tpl-chip" data-tpl="gas">+ Gas Processing Template</span>
+            </div>
+            <textarea id="basisText" rows="9" placeholder="Paste / type design basis content. Include:&#10;- Design pressure & temperature envelopes&#10;- Fluid composition / service categories&#10;- Applicable codes & standards (API 14C, API 521, ASME B31.3, NFPA 30, etc.)&#10;- Sizing criteria (line, vessel, PSV, flare)&#10;- Material selection philosophy&#10;- HSE / process safety performance standards&#10;- Equipment redundancy & sparing philosophy"></textarea>
+          </div>
+
+          <div class="field">
+            <label class="field-label">Upload Basis Documents (optional)</label>
+            <div class="upload-zone" id="basisDrop">
+              <div class="upload-icon">
+                <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+              </div>
+              <div class="upload-text">DROP BASIS FILES HERE</div>
+              <div class="upload-hint">PDF · DOCX · TXT · MD · accepted</div>
+              <input type="file" id="basisFiles" multiple accept=".pdf,.docx,.txt,.md" style="display:none"/>
+            </div>
+            <div class="file-list" id="basisFileList"></div>
+          </div>
+
+          <div class="field">
+            <label class="field-label">Applicable Codes & Standards</label>
+            <div class="templates" id="codeChips">
+              <span class="tpl-chip" data-code="API 14C">+ API 14C</span>
+              <span class="tpl-chip" data-code="API 521">+ API 521</span>
+              <span class="tpl-chip" data-code="API 520">+ API 520</span>
+              <span class="tpl-chip" data-code="ASME B31.3">+ ASME B31.3</span>
+              <span class="tpl-chip" data-code="ASME VIII Div.1">+ ASME VIII</span>
+              <span class="tpl-chip" data-code="NFPA 30">+ NFPA 30</span>
+              <span class="tpl-chip" data-code="NFPA 70">+ NFPA 70</span>
+              <span class="tpl-chip" data-code="GPSA 13th Ed">+ GPSA</span>
+              <span class="tpl-chip" data-code="ISA 84">+ ISA 84</span>
+              <span class="tpl-chip" data-code="IEC 61511">+ IEC 61511</span>
+              <span class="tpl-chip" data-code="API RP 14J">+ API RP 14J</span>
+              <span class="tpl-chip" data-code="API 2218">+ API 2218</span>
+            </div>
+            <input type="text" id="codesText" placeholder="Codes applied (auto-fills from chips above, editable)"/>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Documents -->
+    <div>
+      <div class="panel reveal d3">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <div class="panel-id">02</div>
+            <div class="panel-title">DOCUMENTS FOR REVIEW</div>
+          </div>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--bone-soft);letter-spacing:1.5px">REQUIRED</span>
+        </div>
+        <div class="panel-body">
+
+          <div class="field">
+            <label class="field-label">Document Type Under Review</label>
+            <select id="docType">
+              <option>Process Flow Diagram (PFD)</option>
+              <option>Piping & Instrumentation Diagram (P&amp;ID)</option>
+              <option>Heat & Mass Balance</option>
+              <option>Equipment Datasheet</option>
+              <option>Line List / Tie-In List</option>
+              <option>PSV / Relief Valve Sizing Report</option>
+              <option>Flare & Vent System Report</option>
+              <option>Hydraulic / Line Sizing Report</option>
+              <option>Cause & Effect Matrix</option>
+              <option>SAFE Chart</option>
+              <option>HAZOP / LOPA Report</option>
+              <option>Process Control Philosophy</option>
+              <option>Process Description / BoD</option>
+              <option>Operating Manual</option>
+              <option>Other Process Deliverable</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="field-label">Specific Review Focus (optional)</label>
+            <textarea id="focusText" rows="3" placeholder="e.g. Verify PSV sizing for fire case scenario, check material spec breaks, review SIL classification for ESD valves..."></textarea>
+          </div>
+
+          <div class="field">
+            <label class="field-label">Upload Document(s) <span class="req">*</span></label>
+            <div class="upload-zone" id="docDrop">
+              <div class="upload-icon">
+                <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+              </div>
+              <div class="upload-text">DROP PROCESS DOCUMENTS</div>
+              <div class="upload-hint">PDF · DOCX · TXT · MD · multi-upload supported</div>
+              <input type="file" id="docFiles" multiple accept=".pdf,.docx,.txt,.md" style="display:none"/>
+            </div>
+            <div class="file-list" id="docFileList"></div>
+          </div>
+
+          <div class="alert info">
+            <strong>NOTE:</strong> Drawings (PDF) are read as text. For image-only scanned drawings or P&amp;IDs, please attach a description or extracted notes alongside.
+          </div>
+
+          <div class="actions">
+            <button class="btn" id="runReviewBtn">
+              <svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>
+              RUN COMPLIANCE AUDIT
+            </button>
+            <button class="btn ghost" id="resetBtn">
+              <svg viewBox="0 0 24 24"><path d="M1 4v6h6M23 20v-6h-6M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+              RESET
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REVIEW OUTPUT -->
+  <section class="panel reveal d4" style="margin-top:24px">
+    <div class="panel-head">
+      <div class="panel-head-left">
+        <div class="panel-id" style="background:var(--rust);color:var(--bone)">03</div>
+        <div class="panel-title">AUDIT FINDINGS</div>
+      </div>
+      <div style="display:flex;gap:14px;align-items:center">
+        <span id="reviewMeta" style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--bone-soft);letter-spacing:1.5px"></span>
+        <button class="btn ghost" id="exportBtn" style="padding:8px 14px;font-size:12px;display:none">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+          EXPORT
+        </button>
+      </div>
+    </div>
+    <div class="panel-body" id="reviewBody">
+      <div class="review-empty">
+        <div class="review-empty-icon">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        </div>
+        <p>NO AUDIT RUN YET</p>
+        <p style="margin-top:6px;opacity:0.6">Load basis criteria, upload documents, then click <strong>RUN COMPLIANCE AUDIT</strong>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- API KEY CONFIG -->
+  <section class="panel" style="margin-top:24px">
+    <div class="panel-head">
+      <div class="panel-head-left">
+        <div class="panel-id" style="background:var(--steel);color:var(--flare);border:1px solid var(--flare)">CFG</div>
+        <div class="panel-title">API CONFIGURATION</div>
+      </div>
+      <button class="btn ghost" id="toggleApiBtn" style="padding:8px 14px;font-size:12px">CONFIGURE</button>
+    </div>
+    <div class="panel-body" id="apiPanel" style="display:none">
+      <div class="alert">
+        <strong>HOW IT WORKS:</strong> This auditor calls the Anthropic Claude API. Your key is stored only in your browser session (never sent to any third-party server). Get a key at <span style="color:var(--flare)">console.anthropic.com</span>.
+      </div>
+      <div class="field">
+        <label class="field-label">Anthropic API Key</label>
+        <input type="text" id="apiKey" placeholder="sk-ant-..."/>
+      </div>
+      <div class="field">
+        <label class="field-label">Model</label>
+        <select id="apiModel">
+          <option value="claude-opus-4-5-20250929">Claude Opus 4.5 (highest quality)</option>
+          <option value="claude-sonnet-4-5-20250929" selected>Claude Sonnet 4.5 (balanced)</option>
+          <option value="claude-haiku-4-5-20251001">Claude Haiku 4.5 (fastest)</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button class="btn flare" id="saveApiBtn">
+          <svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>
+          SAVE CONFIGURATION
+        </button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div>PROCESSREVIEW © 2026 · BUILT FOR PROCESS ENGINEERS</div>
+  <div class="codes">
+    <span>NFPA</span><span>API</span><span>ASME</span><span>GPSA</span><span>ISA</span><span>IEC</span>
+  </div>
+</footer>
+
+<!-- API KEY MODAL -->
+<div class="modal-bg" id="apiModal">
+  <div class="modal">
+    <div class="modal-corner tl"></div>
+    <div class="modal-corner br"></div>
+    <h3>API KEY REQUIRED</h3>
+    <p>To run AI-powered compliance audits, please enter your Anthropic API key. Get one free at <strong style="color:var(--flare)">console.anthropic.com</strong>. Your key stays in your browser only.</p>
+    <div class="field">
+      <label class="field-label">Anthropic API Key</label>
+      <input type="text" id="apiKeyModal" placeholder="sk-ant-..."/>
+    </div>
+    <div class="actions">
+      <button class="btn flare" id="saveApiModalBtn">SAVE & CONTINUE</button>
+      <button class="btn ghost" id="cancelApiModalBtn">CANCEL</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============= STATE =============
+const state = {
+  basisText:'', basisFiles:[], codes:[], 
+  docFiles:[], reviews:0,
+  apiKey:'', model:'claude-sonnet-4-5-20250929'
+};
+
+// Try to restore from sessionStorage
+try{
+  const saved = JSON.parse(sessionStorage.getItem('pr_cfg')||'{}');
+  if(saved.apiKey) state.apiKey = saved.apiKey;
+  if(saved.model) state.model = saved.model;
+}catch(e){}
+
+// ============= PDFJS SETUP =============
+if(window.pdfjsLib){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+}
+
+// ============= DATE =============
+document.getElementById('dateLabel').textContent = new Date().toISOString().slice(0,10).replace(/-/g,'.');
+
+// ============= TEMPLATES =============
+const templates = {
+  lng: `=== LNG PLANT DESIGN BASIS (TEMPLATE) ===
+
+DESIGN CONDITIONS:
+- Feed Gas Pressure: 70 barg @ Inlet Facility
+- Feed Gas Temperature: 35°C (max), -5°C (min)
+- LNG Storage Temperature: -162°C
+- Ambient Design Temp: 38°C dry bulb / 28°C wet bulb (tropical climate)
+- Minimum Ambient: 18°C
+
+FLUID SERVICE CATEGORIES:
+- Sour gas (H2S > 4 ppmv): NACE MR0175 compliant materials
+- Mercury content < 10 ng/Nm3 after mercury removal unit
+- CO2 < 50 ppmv after acid gas removal
+
+CODES & STANDARDS:
+- ASME B31.3 (Process Piping) — fluid Cat. D / Normal / M as per service
+- ASME VIII Div.1 / Div.2 (pressure vessels)
+- API 521 (Pressure Relieving and Depressuring Systems)
+- API 520 Part I & II (PSV sizing & installation)
+- API 537 (Flare design)
+- NFPA 59A (LNG facilities — fire protection & spacing)
+- NFPA 30 (Flammable & Combustible Liquids)
+- EN 1473 (LNG installation onshore)
+- API 625 (LNG/cryogenic tank systems)
+
+PROCESS SAFETY:
+- HAZOP at FEED + Detail design; LOPA for SIL determination
+- SIS designed per IEC 61511 / ISA 84
+- Blowdown: depressuring to 50% of design pressure within 15 min (API 521)
+- Fire case sizing per API 521 with credit for insulation
+- Spacing per NFPA 59A + GAPS / company spacing matrix
+
+MATERIAL SELECTION:
+- Carbon Steel A106 Gr.B for warm service > 0°C
+- Low Temp CS A333 Gr.6 for -46°C ≤ T < 0°C
+- 304L/316L SS for cryogenic ≥ -196°C
+- Cryogenic service: 9% Ni steel (A553) or austenitic SS
+- Insulation: Polyurethane foam + vapor barrier on cold lines
+
+EQUIPMENT SIZING:
+- Vessel design margin: 10% above max operating pressure
+- Line sizing: ΔP/100m ≤ 0.4 bar for gas, velocity ≤ 60 m/s
+- Liquid lines: velocity 1.0–3.0 m/s, erosion velocity per API RP 14E
+- Pumps: 2x100% or 3x50% per criticality
+- Compressors: spared per availability target 98%`,
+
+  offshore: `=== OFFSHORE PLATFORM DESIGN BASIS (TEMPLATE) ===
+
+PLATFORM TYPE: Wellhead / Process Platform (manned)
+
+DESIGN CONDITIONS:
+- Reservoir Pressure: 250 barg (initial), 90 barg (depleted)
+- Wellhead Flowing Temperature: 95°C max
+- Export Gas Pressure: 110 barg
+- Test Separator Pressure: 50 barg
+- LP Separator Pressure: 5 barg
+- Ambient Design: 35°C / Min: 12°C
+
+FLUID CHARACTERIZATION:
+- Sour wet gas (H2S = 1.2%, CO2 = 8%)
+- Hydrate formation potential — MEG injection required
+- Sand handling capability required
+- NACE MR0175 / ISO 15156 across sour service
+
+CODES & STANDARDS (PRIMARY):
+- API RP 14C (Surface Safety System) — SAFE chart mandatory
+- API RP 14E (Erosion velocity for piping)
+- API RP 14J (Hazard analysis offshore)
+- API RP 2218 (Fireproofing)
+- API 521 (Pressure relief)
+- API 520 (PSV sizing)
+- API 14F / 14FZ (Electrical area classification)
+- API RP 75 (Safety & Environmental Management)
+- NORSOK P-001 (Process design) if Norwegian sector
+- NFPA 70 / IEC 60079 (Hazardous area)
+- ISA 84 / IEC 61511 (Safety Instrumented Systems)
+
+PROCESS SAFETY:
+- All wells: SSV + SCSSV + USV (API 14C SAC table)
+- ESD levels: ESD-0 (PSD), ESD-1, ESD-2, APS
+- Blowdown: full depressuring to 7 barg in ≤ 15 min (API 521)
+- Fire & Gas: minimum 2oo3 voting on confirmed gas
+- HAZOP + SIL assessment (LOPA) per IEC 61511
+- Fire & explosion analysis (CFD) for congested areas
+- Escape, evacuation & rescue analysis (EER)
+
+EQUIPMENT REDUNDANCY:
+- Critical pumps/compressors: 2x100% or 3x50%
+- Power generation: N+1 minimum
+- Instrument air: dual compressor 100% spared
+- ESD valves: fail-safe close, fire-rated
+- HIPPS where overpressure scenario not credible to PSV alone
+
+MATERIAL:
+- CS LTCS for -10°C minimum design
+- 316L/22Cr Duplex for produced water / sour service
+- Inconel 625 cladding for high-CO2 wet gas service
+- Subsea jumpers: super duplex 25Cr or CRA-lined CS`,
+
+  refinery: `=== REFINERY / PETROCHEMICAL DESIGN BASIS (TEMPLATE) ===
+
+UNIT: Crude Distillation Unit (CDU) / Vacuum Distillation Unit (VDU)
+
+DESIGN CONDITIONS:
+- Crude Feed Rate: 150,000 BPSD
+- Crude Type: Arab Medium (API 30, S = 2.4 wt%)
+- Furnace Outlet Temperature (COT): 365°C
+- Atm. Column Top Pressure: 1.5 barg
+- Vacuum Column Top: 25 mmHg abs.
+- Operating Cycle: 4 year run length minimum
+
+FLUID SERVICE / CORROSION:
+- High Temperature Sulfidation: API RP 939-C
+- Naphthenic Acid Corrosion: TAN > 0.5 mgKOH/g → 316/317L SS or higher
+- Sour water: NACE SP0472 / SP0170
+- Hydrogen service: API RP 941 (Nelson curves)
+
+CODES & STANDARDS:
+- ASME B31.3 — Normal & High Pressure categories
+- ASME VIII Div.1 / Div.2 (with PWHT per UCS-56)
+- API 530 (Fired heater tube design)
+- API 560 (Fired heaters for refinery service)
+- API 521 / 520 / 526 (relief systems)
+- API 537 (Flare design)
+- API 581 (Risk-Based Inspection)
+- API 571 (Damage mechanisms)
+- API 660 / 661 (Heat exchangers — Shell & Tube / Air Cooled)
+- API 610 (Centrifugal pumps)
+- API 617 / 618 (Compressors)
+- NFPA 30 (Flammable Liquids)
+- NFPA 70 (NEC — area classification)
+- OSHA 1910.119 (PSM)
+
+PROCESS SAFETY:
+- PHA / HAZOP every 5 years (OSHA PSM)
+- LOPA for high-consequence scenarios
+- SIS per IEC 61511 / ISA 84 — SIL 1 to 3
+- Furnace BMS per NFPA 85 / API 556
+- Flare load study — global + local fire case + utility failure scenarios
+- Vapor cloud explosion (VCE) study per API 752 / 753
+
+EQUIPMENT:
+- Tower trays: valve trays, 24" tray spacing typical
+- Pumps: API 610 OH2/BB type, mechanical seal API 682 Plan 53B for hot HC
+- Heat exchangers: API 660 TEMA Class R
+- Storage tanks: API 650 with API 2350 overfill protection`,
+
+  gas: `=== GAS PROCESSING PLANT DESIGN BASIS (TEMPLATE) ===
+
+UNIT: Sour Gas Processing + Dehydration + Dew Point Control
+
+DESIGN CONDITIONS:
+- Inlet Gas Pressure: 80 barg
+- Inlet Gas Temperature: 45°C
+- Inlet H2S Content: 2.5 mol%
+- Inlet CO2: 4.0 mol%
+- Sales Gas Spec: H2S < 4 ppmv, H2O < 7 lb/MMSCF, HCDP -5°C @ 70 barg
+- Ambient: 42°C max / 5°C min
+
+CODES & STANDARDS:
+- GPSA Engineering Data Book (13th Ed.) — primary sizing reference
+- ASME B31.3 (Process piping)
+- ASME VIII Div.1 (pressure vessels)
+- API 521 (Pressure relief)
+- API 520 Part I & II (PSV sizing)
+- API 537 (Flare design)
+- API 661 (Air-cooled heat exchangers)
+- API 660 (Shell & tube HX)
+- API 610 / 682 (pumps and seals)
+- API 617 / 618 (compressors)
+- NACE MR0175 / ISO 15156 (sour service)
+- NFPA 30 / NFPA 70
+
+PROCESS SAFETY:
+- HAZOP at FEED, detail, and pre-startup
+- LOPA for any scenario where consequence severity ≥ Cat 3
+- H2S detection: distributed gas detectors per ISA TR84.00.07
+- Emergency depressuring per API 521 (vessels > 100 bara·m3)
+- Acid gas (sour) flare separate from sweet flare where possible
+
+SIZING CRITERIA (GPSA-based):
+- Inlet separator: K-factor 0.107 m/s (Souders-Brown) for vertical with mist mat
+- 2-phase line: erosion velocity per API RP 14E with C=100 (corrosive) / 150 (non-corr)
+- Glycol contactor: TEG circulation 25–35 L/kg H2O removed
+- Amine contactor: tray hydraulics per GPSA Ch.21
+- Slug catcher: residence + holdup for pigging campaign
+
+MATERIAL:
+- Sour wet service: NACE MR0175 — KCS or 316L per partial pressure H2S
+- Hardness control: ≤ 22 HRC on CS welds in sour service
+- Dehydrated dry gas: A106 Gr.B carbon steel`
+};
+
+document.querySelectorAll('.tpl-chip[data-tpl]').forEach(chip=>{
+  chip.addEventListener('click',()=>{
+    const key = chip.getAttribute('data-tpl');
+    const ta = document.getElementById('basisText');
+    if(ta.value.trim() && !confirm('Replace existing basis text with template?')) return;
+    ta.value = templates[key];
+    state.basisText = ta.value;
+    updateStats();
+  });
+});
+
+// CODES CHIPS
+document.querySelectorAll('.tpl-chip[data-code]').forEach(chip=>{
+  chip.addEventListener('click',()=>{
+    const code = chip.getAttribute('data-code');
+    const idx = state.codes.indexOf(code);
+    if(idx>=0){
+      state.codes.splice(idx,1);
+      chip.style.background='';chip.style.color='';chip.style.borderColor='';
+    }else{
+      state.codes.push(code);
+      chip.style.background='var(--rust)';chip.style.color='var(--bone)';chip.style.borderColor='var(--rust)';
+    }
+    document.getElementById('codesText').value = state.codes.join(', ');
+  });
+});
+document.getElementById('codesText').addEventListener('input',e=>{
+  state.codes = e.target.value.split(',').map(s=>s.trim()).filter(Boolean);
+});
+
+// ============= FILE READING =============
+async function readTextFromFile(file){
+  const ext = file.name.split('.').pop().toLowerCase();
+  if(ext==='txt' || ext==='md'){
+    return await file.text();
+  }
+  if(ext==='pdf'){
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({data:buf}).promise;
+    let text=''; 
+    const maxPages = Math.min(pdf.numPages, 50); // cap to prevent huge payloads
+    for(let i=1;i<=maxPages;i++){
+      const page = await pdf.getPage(i);
+      const tc = await page.getTextContent();
+      text += `\n--- Page ${i} ---\n` + tc.items.map(it=>it.str).join(' ') + '\n';
+    }
+    if(pdf.numPages>50) text += `\n[Truncated: ${pdf.numPages-50} additional pages not extracted]`;
+    return text;
+  }
+  if(ext==='docx'){
+    const buf = await file.arrayBuffer();
+    const result = await mammoth.extractRawText({arrayBuffer:buf});
+    return result.value;
+  }
+  throw new Error('Unsupported file type: '+ext);
+}
+
+function fmtSize(b){
+  if(b<1024) return b+'B';
+  if(b<1024*1024) return (b/1024).toFixed(1)+'KB';
+  return (b/1024/1024).toFixed(1)+'MB';
+}
+
+function renderFileList(listEl, files, onRemove){
+  listEl.innerHTML = files.map((f,i)=>`
+    <div class="file-item">
+      <div class="file-item-info">
+        <span class="file-item-status ${f.status}">${f.status.toUpperCase()}</span>
+        <span class="file-item-name">${f.name}</span>
+        <span class="file-item-size">${fmtSize(f.size)}</span>
+      </div>
+      <button class="file-item-remove" data-idx="${i}" title="Remove">✕</button>
+    </div>
+  `).join('');
+  listEl.querySelectorAll('.file-item-remove').forEach(btn=>{
+    btn.onclick = ()=>onRemove(parseInt(btn.dataset.idx));
+  });
+}
+
+function setupDropZone(zoneId, inputId, listId, stateKey){
+  const zone = document.getElementById(zoneId);
+  const input = document.getElementById(inputId);
+  const list = document.getElementById(listId);
+
+  zone.addEventListener('click',()=>input.click());
+  zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('dragging')});
+  zone.addEventListener('dragleave',()=>zone.classList.remove('dragging'));
+  zone.addEventListener('drop',e=>{
+    e.preventDefault();zone.classList.remove('dragging');
+    handleFiles(Array.from(e.dataTransfer.files));
+  });
+  input.addEventListener('change',e=>handleFiles(Array.from(e.target.files)));
+
+  async function handleFiles(files){
+    for(const file of files){
+      const entry = {name:file.name, size:file.size, content:'', status:'loading'};
+      state[stateKey].push(entry);
+      renderList();
+      try{
+        entry.content = await readTextFromFile(file);
+        entry.status = 'loaded';
+      }catch(err){
+        entry.status = 'error';
+        entry.content = '[Failed to read: '+err.message+']';
+      }
+      renderList();
+      updateStats();
+    }
+  }
+  function renderList(){
+    renderFileList(list, state[stateKey], idx=>{
+      state[stateKey].splice(idx,1);
+      renderList();updateStats();
+    });
+  }
+}
+
+setupDropZone('basisDrop','basisFiles','basisFileList','basisFiles');
+setupDropZone('docDrop','docFiles','docFileList','docFiles');
+
+// ============= TEXT INPUT TRACKING =============
+document.getElementById('basisText').addEventListener('input',e=>{
+  state.basisText = e.target.value;
+  updateStats();
+});
+
+function updateStats(){
+  let basisCount = (state.basisText.trim()?1:0) + state.basisFiles.filter(f=>f.status==='loaded').length;
+  document.getElementById('statBasis').textContent = basisCount;
+  document.getElementById('statDocs').textContent = state.docFiles.filter(f=>f.status==='loaded').length;
+  document.getElementById('statReviews').textContent = state.reviews;
+}
+
+// ============= API KEY CONFIG =============
+function refreshApiUI(){
+  if(state.apiKey){
+    document.getElementById('apiKey').value = state.apiKey.slice(0,8)+'••••••••••';
+  }
+  document.getElementById('apiModel').value = state.model;
+}
+refreshApiUI();
+
+document.getElementById('toggleApiBtn').addEventListener('click',()=>{
+  const p = document.getElementById('apiPanel');
+  p.style.display = p.style.display==='none' ? 'block' : 'none';
+});
+
+document.getElementById('saveApiBtn').addEventListener('click',()=>{
+  const key = document.getElementById('apiKey').value.trim();
+  if(key && !key.includes('••')) state.apiKey = key;
+  state.model = document.getElementById('apiModel').value;
+  sessionStorage.setItem('pr_cfg', JSON.stringify({apiKey:state.apiKey,model:state.model}));
+  alert('Configuration saved for this session.');
+  document.getElementById('apiPanel').style.display='none';
+  refreshApiUI();
+});
+
+document.getElementById('saveApiModalBtn').addEventListener('click',()=>{
+  const key = document.getElementById('apiKeyModal').value.trim();
+  if(!key){alert('Please enter a valid API key.');return;}
+  state.apiKey = key;
+  sessionStorage.setItem('pr_cfg', JSON.stringify({apiKey:state.apiKey,model:state.model}));
+  document.getElementById('apiModal').classList.remove('open');
+  refreshApiUI();
+  runReview();
+});
+document.getElementById('cancelApiModalBtn').addEventListener('click',()=>{
+  document.getElementById('apiModal').classList.remove('open');
+});
+
+// ============= RESET =============
+document.getElementById('resetBtn').addEventListener('click',()=>{
+  if(!confirm('Reset all inputs? (API key will be kept)')) return;
+  state.basisText=''; state.basisFiles=[]; state.docFiles=[]; state.codes=[];
+  document.getElementById('basisText').value='';
+  document.getElementById('codesText').value='';
+  document.getElementById('focusText').value='';
+  document.getElementById('basisFileList').innerHTML='';
+  document.getElementById('docFileList').innerHTML='';
+  document.querySelectorAll('.tpl-chip[data-code]').forEach(c=>{c.style.background='';c.style.color='';c.style.borderColor=''});
+  document.getElementById('reviewBody').innerHTML = `
+    <div class="review-empty">
+      <div class="review-empty-icon">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+      </div>
+      <p>NO AUDIT RUN YET</p>
+      <p style="margin-top:6px;opacity:0.6">Load basis criteria, upload documents, then click <strong>RUN COMPLIANCE AUDIT</strong>.</p>
+    </div>`;
+  document.getElementById('exportBtn').style.display='none';
+  document.getElementById('reviewMeta').textContent='';
+  updateStats();
+});
+
+// ============= RUN REVIEW =============
+document.getElementById('runReviewBtn').addEventListener('click',runReview);
+
+async function runReview(){
+  // Validations
+  const basisAssembled = assembleBasis();
+  const docsText = assembleDocs();
+
+  if(!basisAssembled.trim()){
+    alert('Please provide project design basis (text or file).');return;
+  }
+  if(!docsText.trim()){
+    alert('Please upload at least one process document to review.');return;
+  }
+  if(!state.apiKey){
+    document.getElementById('apiModal').classList.add('open');
+    return;
+  }
+
+  // Build review prompt
+  const projName = document.getElementById('projName').value || 'Unspecified Project';
+  const facility = document.getElementById('facilityType').value;
+  const phase = document.getElementById('projPhase').value;
+  const docType = document.getElementById('docType').value;
+  const focus = document.getElementById('focusText').value;
+  const codes = state.codes.join(', ') || document.getElementById('codesText').value || 'standard industry codes';
+
+  const reviewBody = document.getElementById('reviewBody');
+  reviewBody.innerHTML = `
+    <div class="review-progress">
+      <div class="spinner"></div>
+      <div class="progress-text" id="progText">INITIATING COMPLIANCE AUDIT...</div>
+      <div class="progress-text" style="opacity:0.5">This may take 30–90 seconds depending on document size</div>
+    </div>`;
+
+  const progressMsgs = [
+    'PARSING DESIGN BASIS...',
+    'INDEXING DOCUMENT CONTENT...',
+    'CROSS-REFERENCING CODES & STANDARDS...',
+    'EVALUATING COMPLIANCE...',
+    'CLASSIFYING FINDINGS BY CRITICALITY...',
+    'COMPILING AUDIT REPORT...'
+  ];
+  let pi=0;
+  const progInt = setInterval(()=>{
+    const el = document.getElementById('progText');
+    if(el) el.textContent = progressMsgs[pi++ % progressMsgs.length];
+  },2500);
+
+  const systemPrompt = `You are a senior process engineer and process safety expert with 25+ years experience reviewing oil & gas, LNG, refinery, and petrochemical engineering deliverables. You hold deep knowledge of API, ASME, NFPA, GPSA, ISA, IEC, NACE, and NORSOK standards. You are reviewing a process engineering document against a project's design basis.
+
+YOUR TASK: Identify compliance gaps, technical errors, omissions, and risks where the document deviates from the design basis or applicable codes. Be specific, technical, and reference clause/code numbers where possible.
+
+Return ONLY valid JSON in exactly this structure (no markdown, no commentary outside JSON):
+{
+  "overall_score": <integer 0-100, where 100 = fully compliant>,
+  "verdict": "<one of: COMPLIANT | MINOR ISSUES | MAJOR ISSUES | NON-COMPLIANT>",
+  "executive_summary": "<2-4 sentence summary>",
+  "findings": [
+    {
+      "id": "F-001",
+      "severity": "<critical | major | minor | compliant>",
+      "category": "<e.g. Process Safety, Sizing, Material, Codes, Operating Envelope, P&ID Consistency, Documentation>",
+      "title": "<concise issue title>",
+      "description": "<detailed technical explanation of the issue, what was found, why it matters>",
+      "basis_reference": "<which design basis clause or code referenced — e.g. 'Design basis section 4.2 — Fire case' or 'API 521 §5.15'>",
+      "recommendation": "<specific corrective action>"
+    }
+  ]
+}
+
+GUIDELINES:
+- Critical = immediate safety risk, code non-compliance with major consequence, or fundamental sizing/design error
+- Major = significant deviation requiring rework
+- Minor = improvement/clarification suggestion
+- Compliant = note explicit areas of good compliance (include at least 1-3 if applicable)
+- Provide 5-15 findings total; quality over quantity
+- Always quote specific values, code clauses, or document sections
+- If the document content provided is insufficient to assess a particular area, note it as a "minor" finding with category "Documentation"`;
+
+  const userMessage = `# PROJECT INFORMATION
+Project: ${projName}
+Facility Type: ${facility}
+Phase: ${phase}
+Document Under Review: ${docType}
+Specific Focus Areas: ${focus || '(none specified — perform full compliance review)'}
+Applicable Codes: ${codes}
+
+# PROJECT DESIGN BASIS
+${basisAssembled}
+
+# DOCUMENT(S) FOR REVIEW
+${docsText}
+
+Please perform a comprehensive compliance audit. Return JSON only.`;
+
+  try{
+    const resp = await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        'x-api-key':state.apiKey,
+        'anthropic-version':'2023-06-01',
+        'anthropic-dangerous-direct-browser-access':'true'
+      },
+      body:JSON.stringify({
+        model: state.model,
+        max_tokens: 8000,
+        system: systemPrompt,
+        messages:[{role:'user',content:userMessage}]
+      })
+    });
+    clearInterval(progInt);
+    if(!resp.ok){
+      const err = await resp.text();
+      throw new Error(`API ${resp.status}: ${err.slice(0,300)}`);
+    }
+    const data = await resp.json();
+    const textBlocks = data.content.filter(c=>c.type==='text').map(c=>c.text).join('\n');
+    // Strip markdown fences if any
+    const clean = textBlocks.replace(/```json|```/g,'').trim();
+    let parsed;
+    try{ parsed = JSON.parse(clean); }
+    catch(e){
+      // Try to extract JSON object
+      const m = clean.match(/\{[\s\S]*\}/);
+      if(m) parsed = JSON.parse(m[0]);
+      else throw new Error('Failed to parse AI response as JSON. Raw: '+clean.slice(0,200));
+    }
+    state.reviews++;
+    renderReview(parsed, {projName, docType, codes});
+    updateStats();
+  }catch(err){
+    clearInterval(progInt);
+    reviewBody.innerHTML = `
+      <div class="alert warn">
+        <strong>AUDIT FAILED:</strong> ${err.message}
+        <br/><br/>Common issues:
+        <br/>• Invalid API key — re-check in CONFIGURE
+        <br/>• Network/CORS — try a different browser
+        <br/>• Document too large — reduce to under 50 pages
+      </div>`;
+  }
+}
+
+function assembleBasis(){
+  let parts = [];
+  if(state.basisText.trim()) parts.push('## Direct Basis Input\n'+state.basisText);
+  state.basisFiles.filter(f=>f.status==='loaded').forEach(f=>{
+    parts.push(`## Basis File: ${f.name}\n${f.content}`);
+  });
+  return parts.join('\n\n---\n\n');
+}
+function assembleDocs(){
+  return state.docFiles.filter(f=>f.status==='loaded')
+    .map(f=>`## Document: ${f.name}\n${f.content}`).join('\n\n---\n\n');
+}
+
+// ============= RENDER FINDINGS =============
+let currentReview = null;
+function renderReview(r, meta){
+  currentReview = {result:r, meta};
+  const scoreClass = r.overall_score >= 80 ? 'high' : r.overall_score >= 50 ? '' : 'low';
+  const counts = {critical:0, major:0, minor:0, compliant:0};
+  (r.findings||[]).forEach(f=>{counts[f.severity]=(counts[f.severity]||0)+1});
+
+  const html = `
+    <div class="verdict">
+      <div class="verdict-meta">
+        <span>AUDIT ID · PR-${Date.now().toString(36).toUpperCase()}</span>
+        <span>${new Date().toISOString().slice(0,19).replace('T',' ')}</span>
+      </div>
+      <div class="verdict-score">
+        <div class="verdict-num ${scoreClass}">${r.overall_score}</div>
+        <div class="verdict-text">
+          <div class="verdict-status">${r.verdict}</div>
+          <div class="verdict-summary">${r.executive_summary}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="filter-row">
+      <span class="filter-chip on" data-filter="all">ALL <span class="count">${(r.findings||[]).length}</span></span>
+      <span class="filter-chip" data-filter="critical">CRITICAL <span class="count">${counts.critical||0}</span></span>
+      <span class="filter-chip" data-filter="major">MAJOR <span class="count">${counts.major||0}</span></span>
+      <span class="filter-chip" data-filter="minor">MINOR <span class="count">${counts.minor||0}</span></span>
+      <span class="filter-chip" data-filter="compliant">COMPLIANT <span class="count">${counts.compliant||0}</span></span>
+    </div>
+
+    <div class="findings" id="findingsList">
+      ${(r.findings||[]).map(f=>renderFinding(f)).join('')}
+    </div>
+  `;
+  document.getElementById('reviewBody').innerHTML = html;
+  document.getElementById('exportBtn').style.display = 'inline-flex';
+  document.getElementById('reviewMeta').textContent = `${meta.projName} · ${meta.docType}`;
+
+  // Filter handlers
+  document.querySelectorAll('.filter-chip').forEach(chip=>{
+    chip.addEventListener('click',()=>{
+      document.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('on'));
+      chip.classList.add('on');
+      const f = chip.dataset.filter;
+      document.querySelectorAll('#findingsList .finding').forEach(el=>{
+        el.style.display = (f==='all'||el.dataset.sev===f) ? '' : 'none';
+      });
+    });
+  });
+}
+
+function renderFinding(f){
+  return `
+    <div class="finding ${f.severity}" data-sev="${f.severity}">
+      <div class="finding-head">
+        <div class="finding-title">${escapeHtml(f.id||'')} · ${escapeHtml(f.title||'')}</div>
+        <span class="finding-tag ${f.severity}">${(f.severity||'').toUpperCase()} · ${escapeHtml(f.category||'')}</span>
+      </div>
+      <div class="finding-body">${escapeHtml(f.description||'')}</div>
+      ${f.recommendation ? `<div class="finding-body" style="margin-top:8px"><strong style="color:var(--flare);font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:2px">▶ RECOMMENDATION:</strong> ${escapeHtml(f.recommendation)}</div>`:''}
+      ${f.basis_reference ? `<div class="finding-ref">REF: ${escapeHtml(f.basis_reference)}</div>`:''}
+    </div>`;
+}
+
+function escapeHtml(s){return String(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+
+// ============= EXPORT =============
+document.getElementById('exportBtn').addEventListener('click',()=>{
+  if(!currentReview) return;
+  const {result,meta} = currentReview;
+  const lines = [];
+  lines.push('PROCESSREVIEW · COMPLIANCE AUDIT REPORT');
+  lines.push('='.repeat(60));
+  lines.push(`Project: ${meta.projName}`);
+  lines.push(`Document: ${meta.docType}`);
+  lines.push(`Codes: ${meta.codes}`);
+  lines.push(`Generated: ${new Date().toISOString()}`);
+  lines.push('');
+  lines.push(`OVERALL SCORE: ${result.overall_score}/100`);
+  lines.push(`VERDICT: ${result.verdict}`);
+  lines.push('');
+  lines.push('EXECUTIVE SUMMARY:');
+  lines.push(result.executive_summary);
+  lines.push('');
+  lines.push('FINDINGS:');
+  lines.push('-'.repeat(60));
+  (result.findings||[]).forEach(f=>{
+    lines.push('');
+    lines.push(`[${(f.severity||'').toUpperCase()}] ${f.id} — ${f.title}`);
+    lines.push(`Category: ${f.category}`);
+    lines.push(`Description: ${f.description}`);
+    if(f.basis_reference) lines.push(`Reference: ${f.basis_reference}`);
+    if(f.recommendation) lines.push(`Recommendation: ${f.recommendation}`);
+  });
+  const blob = new Blob([lines.join('\n')],{type:'text/plain'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href=url; a.download=`audit_${Date.now()}.txt`; a.click();
+  URL.revokeObjectURL(url);
+});
+
+updateStats();
+</script>
+</body>
+</html>
